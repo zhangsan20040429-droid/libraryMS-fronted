@@ -9,10 +9,12 @@ export const service = request.create({
 
 service.interceptors.request.use(
     config => {
-        // const token = localStorage.getItem("token")
-        // if (token) {
-        //     config.headers.Authorization = token
-        // }
+        // 登录成功后 token 暂存在 localStorage 里，这里统一带到请求头上
+        // 如果后端要求 Bearer 格式，把下面改成 config.headers.Authorization = `Bearer ${token}`
+        const token = localStorage.getItem("token")
+        if (token) {
+            config.headers.Authorization = token
+        }
         return config
     },
     err => Promise.reject(err)
@@ -39,10 +41,14 @@ service.interceptors.response.use(
         return data
     },
     error => {
-        const code = error.response.data?.status
+        const code = error.response?.data?.status || error.response?.status
 
         console.log(error)
         if (code === 401){
+            // token 失效：顺手清掉本地 token，页面刷新后回到登录页
+            // localStorage.removeItem("token")
+            // localStorage.removeItem("userInfo")
+            // window.location.href = "/login"
             ElMessage.error({message:"无权限访问", showClose: true})
         }else if(code === 404){
             ElMessage.error({message: "请求的资源不存在", showClose: true})
