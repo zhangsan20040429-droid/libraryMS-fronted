@@ -93,13 +93,22 @@
 <script setup>
 import {computed} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
-import {ElMessage} from 'element-plus'
-import {User, SwitchButton} from '@element-plus/icons-vue'
+import {ElMessage, ElMessageBox} from 'element-plus'
+import {
+  User,
+  SwitchButton,
+  Reading,
+  UserFilled,
+  CaretBottom,
+  Collection,
+  ChatDotSquare,
+  Notebook
+} from '@element-plus/icons-vue'
 import {useUserStore} from '@/stores/user.js'
 
+const userStore = useUserStore()
 const router = useRouter()
 const route = useRoute()
-const userStore = useUserStore()
 
 // 图书详情页 /book/:id 也让「借阅图书」保持高亮
 const activeMenu = computed(() => (route.path.startsWith('/book/') ? '/books' : route.path))
@@ -111,9 +120,22 @@ function handleCommand(command) {
   }
   if (command === 'logout') {
     // 退出登录：清除 localStorage 中的 token，跳回登录页
-    userStore.logout()
-    ElMessage.success({message: '已退出登录', showClose: true})
-    router.push('/login')
+    ElMessageBox.confirm(
+        '确认退出？',
+        '提示',
+        {
+          confirmButtonText:'确认',
+          cancelButtonText:'取消',
+          type:'warning'
+        }
+    ).then(() => {
+      ElMessage.success({message: '已退出登录', showClose: true})
+      userStore.logout()
+      router.push('/login')
+    }).catch(() => {
+      ElMessage({type:'info',message:'取消'})
+    })
+
   }
 }
 </script>

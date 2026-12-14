@@ -102,7 +102,6 @@ import axios from "axios";
 import {ElMessage} from "element-plus";
 import {useUserStore} from "@/stores/user.js";
 import {AppealApi} from "@/api/request.js";
-import {USE_MOCK} from "@/api/config.js";
 
 const router = useRouter();
 const route = useRoute();
@@ -123,23 +122,7 @@ const rules = {
   code: [{required: true, message: "验证码不能为空", trigger: 'blur'}]
 }
 
-/** 本地 Mock 模式下生成一张假的验证码图片（真实验证码仍由后端提供） */
-function mockCaptcha() {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-  let code = ''
-  for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)]
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="110" height="40">
-<rect width="110" height="40" fill="#f2f6fc"/>
-<text x="55" y="27" fill="#409eff" font-size="22" font-family="monospace" letter-spacing="4" text-anchor="middle">${code}</text>
-</svg>`
-  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace(/\n/g, ''))
-}
-
 function refreshCaptcha() {
-  // if (USE_MOCK) {
-  //   captchaSrc.value = mockCaptcha()
-  //   return
-  // }
   // 点击验证码，请求地址中的时间戳就改变，即可向后端请求一次
   captchaSrc.value = `http://localhost:8080/api/auth/captcha?t=${Date.now()}`
 }
@@ -154,6 +137,7 @@ async function handleLogin() {
     await userStore.login(form)
     // 登录成功：带着原本要去的地址跳转，没有就去首页
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+
     router.replace(redirect)
   } catch (error) {
     console.log(error)

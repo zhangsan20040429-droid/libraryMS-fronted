@@ -14,15 +14,15 @@ import * as mock from '@/api/mock.js'
 // ---------------- 用户 / 认证 ----------------
 export const UserApi = {
     // 登录：成功后后端返回 { token, user }
-    login: data => (USE_MOCK ? mock.login(data) : service.post('/auth/login', data)),
+    login: data => service.post('/auth/login', data),
     register: data => (USE_MOCK ? mock.register(data) : service.post('/auth/register', data)),
     logout: () => (USE_MOCK ? Promise.resolve({ code: 200 }) : service.post('/auth/logout')),
     // 获取当前登录用户信息
-    profile: () => (USE_MOCK ? mock.getProfile() : service.get('/user/profile')),
+    profile: (id) => service.get(`/user/${id}`),
     // 修改昵称、头像
-    updateProfile: data => (USE_MOCK ? mock.updateProfile(data) : service.put('/user/profile', data)),
+    updateProfile: (data) => service.patch(`/user/profile`, data),
     // 修改密码（后端校验原密码）
-    updatePassword: data => (USE_MOCK ? mock.updatePassword(data) : service.put('/user/password', data))
+    updatePassword: (id,data) => service.patch(`/user/${id}/password`, data)
 }
 
 // ---------------- 图书 ----------------

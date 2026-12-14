@@ -21,7 +21,7 @@
             <el-input :model-value="form.account" disabled/>
           </el-form-item>
           <el-form-item label="昵称" prop="nickname">
-            <el-input v-model="form.nickname" placeholder="请输入昵称" maxlength="20" show-word-limit clearable/>
+            <el-input v-model="form.nickname" placeholder="请输入昵称" show-word-limit clearable/>
           </el-form-item>
           <el-form-item label="头像链接" prop="avatar">
             <el-input v-model="form.avatar" placeholder="请输入头像图片地址，左侧实时预览" clearable/>
@@ -71,12 +71,12 @@
 
 <script setup>
 import {onMounted, reactive, ref} from 'vue'
-import {ElMessage} from 'element-plus'
 import {Lock, UserFilled} from '@element-plus/icons-vue'
 import {useUserStore} from '@/stores/user.js'
 import {UserApi} from '@/api/request.js'
 
 const userStore = useUserStore()
+const userId = userStore.userId
 
 const formRef = ref(null)
 const saving = ref(false)
@@ -85,12 +85,12 @@ const form = reactive({
   nickname: '',
   avatar: ''
 })
+
 const origin = reactive({nickname: '', avatar: ''})
 
 const rules = {
   nickname: [
-    {required: true, message: '昵称不能为空', trigger: 'blur'},
-    {min: 1, max: 20, message: '昵称长度为 1-20 个字符', trigger: 'blur'}
+    {required: true, message: '昵称不能为空', trigger: 'blur'}
   ]
 }
 
@@ -118,6 +118,7 @@ async function handleSave() {
   try {
     // 修改昵称、头像：成功后 store 里的用户信息会同步更新，顶部昵称/头像立即变化
     await userStore.updateProfile({
+      userId:userId,
       nickname: form.nickname,
       avatar: form.avatar
     })
@@ -177,7 +178,7 @@ async function submitPassword() {
   pwdSaving.value = true
   try {
     // 原密码由后端校验：错误时后端返回非 200，拦截器会提示
-    await userStore.updatePassword({
+    await userStore.updatePassword(userId,{
       oldPassword: pwdForm.oldPassword,
       newPassword: pwdForm.newPassword
     })
@@ -193,13 +194,13 @@ onMounted(async () => {
   fillForm(userStore.userInfo)
   // 页面刷新后同步一次最新资料
   try {
-    const res = await UserApi.profile()
+    const res = await UserApi.profile(userId)
     if (res.data) {
       userStore.setUserInfo({...userStore.userInfo, ...res.data})
       fillForm(userStore.userInfo)
     }
   } catch (e) {
-    // ignore
+    console.log(e)
   }
 })
 </script>
