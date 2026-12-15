@@ -24,15 +24,7 @@
       <el-table v-loading="loading" :data="rows" max-height="calc(100vh - 300px)" border stripe>
         <el-table-column label="封面" width="86" align="center">
           <template #default="{ row }">
-            <el-image class="cover" :src="row.cover" fit="cover" :preview-src-list="[row.cover]" preview-teleported>
-              <template #error>
-                <div class="cover-fallback">
-                  <el-icon>
-                    <Picture/>
-                  </el-icon>
-                </div>
-              </template>
-            </el-image>
+            <BookCover class="cover" :src="row.cover" :title="row.name"/>
           </template>
         </el-table-column>
         <el-table-column prop="name" label="图书名称" min-width="180" show-overflow-tooltip/>
@@ -83,15 +75,7 @@
 
         <el-form-item label="图书图片" prop="cover">
           <div class="cover-editor">
-            <el-image class="cover-preview" :src="form.cover" fit="cover">
-              <template #error>
-                <div class="cover-fallback">
-                  <el-icon>
-                    <Picture/>
-                  </el-icon>
-                </div>
-              </template>
-            </el-image>
+            <BookCover class="cover-preview" :src="form.cover" :title="form.name"/>
             <el-input v-model="form.cover" placeholder="请输入图片地址，左侧实时预览" clearable/>
           </div>
         </el-form-item>
@@ -134,8 +118,9 @@
 <script setup>
 import {onMounted, reactive, ref} from 'vue'
 import {ElMessage, ElMessageBox} from 'element-plus'
-import {Delete, Edit, Picture, Plus, Refresh, Search} from '@element-plus/icons-vue'
+import {Delete, Edit, Plus, Refresh, Search} from '@element-plus/icons-vue'
 import {BookApi} from '@/api/request.js'
+import BookCover from '@/components/BookCover.vue'
 
 const loading = ref(false)
 const rows = ref([])
@@ -157,7 +142,7 @@ async function load() {
       page: query.page,
       size: query.size,
       keyword: query.keyword,
-      field: 'all'
+      category: 'all'
     })
     rows.value = res.data?.records || []
     total.value = res.data?.total || 0
@@ -334,16 +319,6 @@ onMounted(load)
   height: 60px;
   border-radius: 4px;
   overflow: hidden;
-}
-
-.cover-fallback {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #c0c4cc;
-  background-color: #f5f7fa;
 }
 
 .cover-editor {

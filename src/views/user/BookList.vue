@@ -3,11 +3,9 @@
     <!-- 搜索区 -->
     <el-card shadow="never" class="filter-card">
       <div class="filter-row">
-        <el-select v-model="query.field" style="width: 130px" size="default">
-          <el-option label="全部" value="all"/>
-          <el-option label="按书名" value="name"/>
-          <el-option label="按作者" value="author"/>
-          <el-option label="按类别" value="category"/>
+        <el-select v-model="query.category" style="width: 130px" size="default" @change="handleSearch">
+          <el-option label="全部" value=""/>
+          <el-option v-for="item in categoryList" :label="item" :value="item"/>
         </el-select>
         <el-input
             v-model="query.keyword"
@@ -15,10 +13,10 @@
             placeholder="请输入书名 / 作者 / 类别，留空显示全部图书"
             clearable
             :prefix-icon="Search"
-            @keyup.enter="handleSearch"
-            @clear="handleSearch"
+            @keyup.enter="handleSearch('')"
+            @clear="handleSearch('')"
         />
-        <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>
+        <el-button type="primary" :icon="Search" @click="handleSearch('')">搜索</el-button>
         <el-button :icon="Refresh" @click="handleReset">重置</el-button>
         <span class="total">共 <b>{{ total }}</b> 本图书</span>
       </div>
@@ -26,20 +24,12 @@
 
     <!-- 图书列表：每页 20 条，超出在列表内滚动 -->
     <div v-loading="loading" class="list">
-      <div v-for="book in books" :key="book.id" class="book-item" @click="goDetail(book.id)">
-        <el-image class="cover" :src="book.cover" fit="cover">
-          <template #error>
-            <div class="cover-fallback">
-              <el-icon>
-                <Picture/>
-              </el-icon>
-            </div>
-          </template>
-        </el-image>
+      <div v-for="book in books" :key="book.bookId" class="book-item" @click="goDetail(book.bookId)">
+        <BookCover class="cover" :src="book.cover" :title="book.bookName"/>
 
         <div class="info">
           <div class="title-row">
-            <span class="name">{{ book.name }}</span>
+            <span class="name">{{ book.bookName }}</span>
             <el-tag size="small" effect="plain" type="info">{{ book.category }}</el-tag>
           </div>
 
@@ -53,7 +43,7 @@
 
           <div class="bottom">
             <span class="stock">可借数量：<b>{{ book.stock }}</b> 本</span>
-            <el-button type="primary" link @click.stop="goDetail(book.id)">查看详情 →</el-button>
+            <el-button type="primary" link @click.stop="goDetail(book.bookId)">查看详情 →</el-button>
           </div>
         </div>
       </div>
@@ -62,6 +52,10 @@
     </div>
 
     <!-- 分页 -->
+    <!--  current-page:当前页  -->
+    <!--  page-size:每页显示数量  -->
+    <!--  total:总条数  -->
+    <!--  page-sizes:每页显示可选数量  -->
     <div class="pager">
       <el-pagination
           v-model:current-page="query.page"
@@ -80,18 +74,20 @@
 <script setup>
 import {onMounted, reactive, ref} from 'vue'
 import {useRouter} from 'vue-router'
-import {Picture, Refresh, Search} from '@element-plus/icons-vue'
+import {Refresh, Search} from '@element-plus/icons-vue'
 import {BookApi} from '@/api/request.js'
+import BookCover from '@/components/BookCover.vue'
 
 const router = useRouter()
 const loading = ref(false)
 const books = ref([])
 const total = ref(0)
+const categoryList = ref([])
 
 const query = reactive({
   page: 1,
   size: 20,
-  field: 'all',
+  category: '',
   keyword: ''
 })
 
@@ -101,10 +97,10 @@ async function load() {
     const res = await BookApi.page({
       page: query.page,
       size: query.size,
-      field: query.field,
+      field: query.category,
       keyword: query.keyword
     })
-    books.value = res.data?.records || []
+    books.value = res.data?.list || []
     total.value = res.data?.total || 0
   } catch (err) {
     books.value = []
@@ -114,14 +110,23 @@ async function load() {
   }
 }
 
-function handleSearch() {
+async function loadCategory() {
+  try {
+    categoryList.value = (await BookApi.category())?.data || []
+  } catch (err) {
+    console.log(err)
+  }
+}
+
+function handleSearch(val) {
   query.page = 1
+  query.category = val
   load()
 }
 
 function handleReset() {
   query.keyword = ''
-  query.field = 'all'
+  query.category = ''
   query.page = 1
   load()
 }
@@ -130,7 +135,10 @@ function goDetail(id) {
   router.push(`/book/${id}`)
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  loadCategory()
+})
 </script>
 
 <style scoped>
@@ -220,16 +228,6 @@ onMounted(load)
   border-radius: 6px;
   overflow: hidden;
   background-color: #f5f7fa;
-}
-
-.cover-fallback {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #c0c4cc;
-  font-size: 22px;
 }
 
 .info {

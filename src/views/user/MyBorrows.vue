@@ -5,7 +5,7 @@
       <div class="filter-row">
         <el-radio-group v-model="query.status" @change="handleFilterChange">
           <el-radio-button value="unreturned">未归还</el-radio-button>
-          <el-radio-button value="all">全部借阅记录</el-radio-button>
+          <el-radio-button value="">全部借阅记录</el-radio-button>
         </el-radio-group>
         <span class="total">共 <b>{{ total }}</b> 条记录</span>
       </div>
@@ -14,21 +14,13 @@
     <!-- 借阅列表 -->
     <div v-loading="loading" class="list">
       <div v-for="item in list" :key="item.id" class="borrow-item">
-        <el-image class="cover" :src="item.cover" fit="cover" @click="goDetail(item.bookId)">
-          <template #error>
-            <div class="cover-fallback">
-              <el-icon>
-                <Picture/>
-              </el-icon>
-            </div>
-          </template>
-        </el-image>
+        <BookCover class="cover" :src="item.cover" :title="item.bookName" @click="goDetail(item.bookId)"/>
 
         <div class="info">
           <div class="title-row">
             <span class="name" @click="goDetail(item.bookId)">{{ item.bookName }}</span>
-            <el-tag :type="item.returned ? 'info' : 'success'" size="small" effect="plain">
-              {{ item.returned ? '已归还' : '借阅中' }}
+            <el-tag :type="isReturned(item.status) ? 'info' : 'success'" size="small" effect="plain">
+              {{ isReturned((item.status)) ? '已归还' : '借阅中' }}
             </el-tag>
           </div>
 
@@ -41,15 +33,15 @@
           </div>
 
           <div class="time-row">
-            <span>借阅时间：{{ item.borrowTime }}</span>
-            <span>应还时间：{{ item.dueTime }}</span>
-            <span v-if="item.returned">归还时间：{{ item.returnTime }}</span>
+            <span>借阅时间：{{ item.createTime }}</span>
+            <span>应还时间：{{ item.shouldReturnTime }}</span>
+            <span v-if="isReturned((item.status))">归还时间：{{ item.returnTime }}</span>
           </div>
         </div>
 
         <div class="ops">
           <el-button
-              v-if="!item.returned"
+              v-if="!isReturned(item.status)"
               type="primary"
               :loading="returningId === item.id"
               @click="handleReturn(item)"
@@ -83,14 +75,17 @@
 import {onMounted, reactive, ref} from 'vue'
 import {useRouter} from 'vue-router'
 import {ElMessage, ElMessageBox} from 'element-plus'
-import {Picture} from '@element-plus/icons-vue'
 import {BorrowApi} from '@/api/request.js'
+import BookCover from '@/components/BookCover.vue'
+import {useUserStore} from "@/stores/user.js";
 
+const userStore = useUserStore()
 const router = useRouter()
 const loading = ref(false)
 const list = ref([])
 const total = ref(0)
 const returningId = ref(null)
+const userId = ref(userStore.userId)
 
 const query = reactive({
   page: 1,
@@ -102,11 +97,13 @@ async function load() {
   loading.value = true
   try {
     const res = await BorrowApi.mine({
+      userId:userId.value,
       page: query.page,
       size: query.size,
       status: query.status
     })
-    list.value = res.data?.records || []
+    list.value = res.data?.list || []
+    console.log(list.value)
     total.value = res.data?.total || 0
   } catch (err) {
     list.value = []
@@ -121,6 +118,10 @@ function handleFilterChange() {
   load()
 }
 
+function isReturned(status){
+  return status === 'RETURNED'
+}
+
 async function handleReturn(item) {
   try {
     await ElMessageBox.confirm(`确定归还《${item.bookName}》吗？`, '还书确认', {
@@ -132,9 +133,9 @@ async function handleReturn(item) {
     return
   }
 
-  returningId.value = item.id
+  returningId.value = item.borrowId
   try {
-    const res = await BorrowApi.returnBook(item.id)
+    const res = await BorrowApi.returnBook(item.borrowId)
     if (res.code !== 200) {
       ElMessage.error({message: res.message || '还书失败', showClose: true})
       return
@@ -227,16 +228,6 @@ onMounted(load)
   overflow: hidden;
   background-color: #f5f7fa;
   cursor: pointer;
-}
-
-.cover-fallback {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #c0c4cc;
-  font-size: 22px;
 }
 
 .info {

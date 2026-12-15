@@ -6,18 +6,10 @@
       </div>
 
       <div v-if="book" class="book-head">
-        <el-image class="cover" :src="book.cover" fit="cover">
-          <template #error>
-            <div class="cover-fallback">
-              <el-icon>
-                <Picture/>
-              </el-icon>
-            </div>
-          </template>
-        </el-image>
+        <BookCover class="cover" :src="book.cover" :title="book.bookName"/>
 
         <div class="head-info">
-          <h2 class="name">{{ book.name }}</h2>
+          <h2 class="name">{{ book.bookName }}</h2>
 
           <el-descriptions :column="2" class="desc-table">
             <el-descriptions-item label="作者">{{ book.author }}</el-descriptions-item>
@@ -31,8 +23,16 @@
           </el-descriptions>
 
           <div class="actions">
-            <el-button type="primary" :icon="Reading" :loading="borrowing" :disabled="book.stock <= 0" @click="handleBorrow">
+            <el-button v-if="!isBorrowed"
+                       type="primary"
+                       :icon="Reading"
+                       :loading="borrowing"
+                       :disabled="book.stock <= 0"
+                       @click="handleBorrow(book)">
               {{ book.stock > 0 ? '借阅本书' : '暂无可借' }}
+            </el-button>
+            <el-button v-else type="info" :icon="Reading" disabled>
+              已借阅
             </el-button>
             <el-button :icon="Warning" @click="openReport('BOOK', book.id)">举报本书</el-button>
           </div>
@@ -93,7 +93,9 @@
               <el-button v-if="isMine(item)" type="danger" link :icon="Delete" @click="handleDeleteComment(item)">
                 删除
               </el-button>
-              <el-button type="warning" link :icon="Warning" @click="openReport('COMMENT', item.id)">举报</el-button>
+              <el-button v-if="!isMine(item)" type="warning" link :icon="Warning"
+                         @click="openReport('COMMENT', item.id)">举报
+              </el-button>
             </div>
           </div>
         </div>
@@ -130,19 +132,22 @@
 import {computed, onMounted, reactive, ref} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 import {ElMessage, ElMessageBox} from 'element-plus'
-import {ArrowLeft, Delete, Picture, Reading, UserFilled, Warning} from '@element-plus/icons-vue'
+import {ArrowLeft, Delete, Reading, UserFilled, Warning} from '@element-plus/icons-vue'
 import {BookApi, BorrowApi, CommentApi, ReportApi} from '@/api/request.js'
 import {useUserStore} from '@/stores/user.js'
+import BookCover from '@/components/BookCover.vue'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 
 const bookId = computed(() => route.params.id)
+const userId = ref(userStore.userInfo?.userId)
 const book = ref(null)
 const comments = ref([])
 const loading = ref(false)
 const borrowing = ref(false)
+const isBorrowed = ref(false)
 
 const commentText = ref('')
 const submitting = ref(false)
@@ -162,7 +167,10 @@ async function loadBook() {
   loading.value = true
   try {
     const res = await BookApi.detail(bookId.value)
+    const response = await BorrowApi.getStatus(bookId.value, userId.value);
     book.value = res.data
+    isBorrowed.value = response.data === 'UNRETURNED'
+    console.log(isBorrowed.value)
   } catch (err) {
     book.value = null
   } finally {
@@ -173,16 +181,30 @@ async function loadBook() {
 async function loadComments() {
   try {
     const res = await CommentApi.page(bookId.value)
-    comments.value = res.data?.records || []
+    comments.value = res.data || []
   } catch (err) {
     comments.value = []
   }
 }
 
-async function handleBorrow() {
+async function handleBorrow(item) {
   borrowing.value = true
   try {
-    const res = await BorrowApi.borrow(bookId.value)
+    await ElMessageBox.confirm(
+        `确定《${item.bookName}》吗？`,
+        '提示',
+        {
+          type: 'warning',
+          confirmButtonText: '确定借阅',
+          cancelButtonText: '取消'
+        }
+    )
+  }catch (e){
+    return
+  }
+
+  try {
+    const res = await BorrowApi.borrow(bookId.value, userId.value)
     if (res.code !== 200) {
       ElMessage.error({message: res.message || '借阅失败', showClose: true})
       return
@@ -197,7 +219,7 @@ async function handleBorrow() {
 }
 
 function isMine(comment) {
-  return comment.userId === userStore.userInfo?.id
+  return comment.userId === userId.value
 }
 
 async function submitComment() {
@@ -207,7 +229,12 @@ async function submitComment() {
   }
   submitting.value = true
   try {
-    const res = await CommentApi.create({bookId: bookId.value, content: commentText.value})
+    const res = await CommentApi.create({
+      userId: userId.value,
+      bookId: bookId.value,
+      content: commentText.value
+    })
+    console.log(res)
     if (res.code !== 200) {
       ElMessage.error({message: res.message || '评论失败', showClose: true})
       return
@@ -233,7 +260,7 @@ async function handleDeleteComment(comment) {
     return
   }
   try {
-    const res = await CommentApi.remove(comment.id)
+    const res = await CommentApi.remove(comment.commentId)
     if (res.code !== 200) {
       ElMessage.error({message: res.message || '删除失败', showClose: true})
       return
@@ -313,16 +340,6 @@ onMounted(() => {
   overflow: hidden;
   background-color: #f5f7fa;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
-}
-
-.cover-fallback {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #c0c4cc;
-  font-size: 28px;
 }
 
 .head-info {

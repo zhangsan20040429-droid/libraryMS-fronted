@@ -9,12 +9,9 @@ const USER_KEY = 'userInfo'
 const readUser = () => {
     try {
         const str = localStorage.getItem(USER_KEY)
-        console.log('原始字符串：', str)
-        const raw = JSON.parse(str || 'null')
-        console.log('parse 后的对象：', raw, 'raw.userId =', raw.userId)
-        return raw
+        return JSON.parse(str || 'null')
     } catch (e) {
-        console.error('解析失败', e)
+        console.log(e)
         return null
     }
 }
