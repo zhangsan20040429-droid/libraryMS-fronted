@@ -25,7 +25,6 @@ service.interceptors.response.use(
         const code = res.data.code;
         const data = res.data;
 
-        // console.log(data)
         if (code !== 200) {
             if (code === 401) {
                 ElMessage.error({message: data.message || "无权限访问", showClose: true})
@@ -43,7 +42,6 @@ service.interceptors.response.use(
     error => {
         const code = error.response?.data?.status || error.response?.status
 
-        // console.log(error)
         if (code === 401){
             // token 失效：顺手清掉本地 token，页面刷新后回到登录页
             // localStorage.removeItem("token")

@@ -3,16 +3,20 @@
     <!-- 工具栏 -->
     <el-card shadow="never" class="filter-card">
       <div class="filter-row">
+        <el-select v-model="query.category" size="default" style="width: 130px" @change="handleSearch">
+          <el-option label="全部" value=""/>
+          <el-option v-for="item in categories" :label="item" :value="item"/>
+        </el-select>
         <el-input
             v-model="query.keyword"
             class="keyword"
             placeholder="按书名 / 作者搜索"
             clearable
             :prefix-icon="Search"
-            @keyup.enter="handleSearch"
-            @clear="handleSearch"
+            @keyup.enter="handleSearch('')"
+            @clear="handleSearch('')"
         />
-        <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>
+        <el-button type="primary" :icon="Search" @click="handleSearch('')">搜索</el-button>
         <el-button :icon="Refresh" @click="handleReset">重置</el-button>
         <div class="spacer"/>
         <el-button type="primary" :icon="Plus" @click="openCreate">新增图书</el-button>
@@ -24,10 +28,10 @@
       <el-table v-loading="loading" :data="rows" max-height="calc(100vh - 300px)" border stripe>
         <el-table-column label="封面" width="86" align="center">
           <template #default="{ row }">
-            <BookCover class="cover" :src="row.cover" :title="row.name"/>
+            <BookCover class="cover" :src="row.cover" :title="row.bookName"/>
           </template>
         </el-table-column>
-        <el-table-column prop="name" label="图书名称" min-width="180" show-overflow-tooltip/>
+        <el-table-column prop="bookName" label="图书名称" min-width="180" show-overflow-tooltip/>
         <el-table-column prop="author" label="作者" min-width="120" show-overflow-tooltip/>
         <el-table-column prop="publisher" label="出版社" min-width="150" show-overflow-tooltip/>
         <el-table-column label="类别" width="100" align="center">
@@ -69,13 +73,13 @@
         @closed="handleDialogClosed"
     >
       <el-form ref="formRef" :model="form" :rules="rules" label-width="90px">
-        <el-form-item label="图书名称" prop="name">
-          <el-input v-model="form.name" placeholder="请输入图书名称" clearable/>
+        <el-form-item label="图书名称" prop="bookName">
+          <el-input v-model="form.bookName" placeholder="请输入图书名称" clearable/>
         </el-form-item>
 
         <el-form-item label="图书图片" prop="cover">
           <div class="cover-editor">
-            <BookCover class="cover-preview" :src="form.cover" :title="form.name"/>
+            <BookCover class="cover-preview" :src="form.cover" :title="form.bookName"/>
             <el-input v-model="form.cover" placeholder="请输入图片地址，左侧实时预览" clearable/>
           </div>
         </el-form-item>
@@ -119,7 +123,7 @@
 import {onMounted, reactive, ref} from 'vue'
 import {ElMessage, ElMessageBox} from 'element-plus'
 import {Delete, Edit, Plus, Refresh, Search} from '@element-plus/icons-vue'
-import {BookApi} from '@/api/request.js'
+import {AdminBookApi, BookApi} from '@/api/request.js'
 import BookCover from '@/components/BookCover.vue'
 
 const loading = ref(false)
@@ -129,10 +133,11 @@ const total = ref(0)
 const query = reactive({
   page: 1,
   size: 20,
-  keyword: ''
+  category: '',
+  field: ''
 })
 
-const categories = ['文学', '科幻', '计算机', '历史', '科普', '经管', '心理', '教材', '其他']
+const categories = ref([])
 
 /* ---------------- 列表 ---------------- */
 async function load() {
@@ -142,9 +147,14 @@ async function load() {
       page: query.page,
       size: query.size,
       keyword: query.keyword,
-      category: 'all'
+      category: query.category
     })
-    rows.value = res.data?.records || []
+
+    const response = await BookApi.category()
+    categories.value = response.data
+
+    rows.value = res.data?.list || []
+
     total.value = res.data?.total || 0
   } catch (err) {
     rows.value = []
@@ -154,8 +164,9 @@ async function load() {
   }
 }
 
-function handleSearch() {
+function handleSearch(category) {
   query.page = 1
+  query.category = category
   load()
 }
 
@@ -172,8 +183,8 @@ const submitting = ref(false)
 const formRef = ref(null)
 
 const emptyForm = () => ({
-  id: null,
-  name: '',
+  bookId: null,
+  bookName: '',
   cover: '',
   publisher: '',
   author: '',
@@ -185,7 +196,7 @@ const emptyForm = () => ({
 const form = reactive(emptyForm())
 
 const rules = {
-  name: [{required: true, message: '请输入图书名称', trigger: 'blur'}],
+  bookName: [{required: true, message: '请输入图书名称', trigger: 'blur'}],
   author: [{required: true, message: '请输入作者', trigger: 'blur'}],
   publisher: [{required: true, message: '请输入出版社', trigger: 'blur'}],
   category: [{required: true, message: '请选择或输入类别', trigger: 'change'}]
@@ -205,8 +216,8 @@ function openEdit(row) {
   isEdit.value = true
   // 弹窗里填充该图书的原有信息
   fillForm({
-    id: row.id,
-    name: row.name,
+    bookId: row.bookId,
+    bookName: row.bookName,
     cover: row.cover,
     publisher: row.publisher,
     author: row.author,
@@ -230,23 +241,35 @@ async function handleSubmit() {
   }
   submitting.value = true
   try {
-    const res = await BookApi.save({
-      id: form.id,
-      name: form.name,
-      cover: form.cover,
-      publisher: form.publisher,
-      author: form.author,
-      category: form.category,
-      description: form.description,
-      stock: form.stock
-    })
+    const res = isEdit.value ? await AdminBookApi.updateBook({
+          bookId: form.bookId,
+          bookName: form.bookName,
+          cover: form.cover,
+          publisher: form.publisher,
+          author: form.author,
+          category: form.category,
+          description: form.description,
+          stock: form.stock
+        })
+        : await AdminBookApi.addBook({
+          bookId: form.bookId,
+          bookName: form.bookName,
+          cover: form.cover,
+          publisher: form.publisher,
+          author: form.author,
+          category: form.category,
+          description: form.description,
+          stock: form.stock
+        })
+
+    console.log(res)
     if (res.code !== 200) {
       ElMessage.error({message: res.message || '操作失败', showClose: true})
       return
     }
     ElMessage.success({message: res.message || (isEdit.value ? '修改成功' : '新增成功'), showClose: true})
     dialogVisible.value = false
-    load()
+    await load()
   } catch (err) {
     // ignore
   } finally {
@@ -256,7 +279,7 @@ async function handleSubmit() {
 
 async function handleDelete(row) {
   try {
-    await ElMessageBox.confirm(`确定删除《${row.name}》吗？删除后不可恢复。`, '删除确认', {
+    await ElMessageBox.confirm(`确定删除《${row.bookName}》吗？删除后不可恢复。`, '删除确认', {
       type: 'warning',
       confirmButtonText: '删除',
       cancelButtonText: '取消'
@@ -265,7 +288,7 @@ async function handleDelete(row) {
     return
   }
   try {
-    const res = await BookApi.remove(row.id)
+    const res = await AdminBookApi.remove(row.bookId)
     if (res.code !== 200) {
       ElMessage.error({message: res.message || '删除失败', showClose: true})
       return
@@ -273,7 +296,7 @@ async function handleDelete(row) {
     ElMessage.success({message: res.message || '删除成功', showClose: true})
     // 删掉当前页最后一条时回到上一页
     if (rows.value.length === 1 && query.page > 1) query.page -= 1
-    load()
+    await load()
   } catch (err) {
     // ignore
   }

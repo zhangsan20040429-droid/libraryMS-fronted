@@ -145,6 +145,10 @@ async function handleLogin() {
     if (error?.code === 403 || /封禁/.test(error?.message || error?.msg || '')) {
       openAppeal()
     }
+
+    if (error.code !== 5001){
+      refreshCaptcha()
+    }
   } finally {
     loading.value = false
   }

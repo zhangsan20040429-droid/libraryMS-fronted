@@ -66,7 +66,7 @@ export const useUserStore = defineStore('user', () => {
             })
 
             const payload = res.data || {}
-            console.log(payload)
+
             const newToken = payload.token || payload.accessToken || res.token
             // if (!newToken) {
             //     throw new Error('登录成功但响应中没有 token，请检查后端返回格式')

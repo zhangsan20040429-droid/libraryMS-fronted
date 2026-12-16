@@ -138,7 +138,7 @@
 import {computed, onMounted, reactive, ref} from 'vue'
 import {ElMessage} from 'element-plus'
 import {CloseBold, Refresh, Select} from '@element-plus/icons-vue'
-import {AdminTicketApi} from '@/api/request.js'
+import {AdminReportApi} from '@/api/request.js'
 
 const loading = ref(false)
 const rows = ref([])
@@ -146,7 +146,7 @@ const total = ref(0)
 
 const query = reactive({
   type: 'APPEAL',
-  status: 'all',
+  status: '',
   page: 1,
   size: 20
 })
@@ -161,9 +161,9 @@ const statusType = status => {
 async function load() {
   loading.value = true
   try {
-    const res = await AdminTicketApi.page({
+    const res = await AdminReportApi.page({
       type: query.type,
-      status: query.status === 'all' ? '' : query.status,
+      status: query.status,
       page: query.page,
       size: query.size
     })
@@ -202,7 +202,7 @@ function openHandle(row, result) {
 async function submitHandle() {
   submitting.value = true
   try {
-    const res = await AdminTicketApi.handle({
+    const res = await AdminReportApi.handle({
       id: current.value.id,
       type: query.type,
       result: handleForm.result,

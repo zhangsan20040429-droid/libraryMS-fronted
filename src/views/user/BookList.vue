@@ -97,7 +97,7 @@ async function load() {
     const res = await BookApi.page({
       page: query.page,
       size: query.size,
-      field: query.category,
+      category: query.category,
       keyword: query.keyword
     })
     books.value = res.data?.list || []

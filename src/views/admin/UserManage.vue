@@ -40,7 +40,7 @@
         <el-table-column label="状态" width="110" align="center">
           <template #default="{ row }">
             <el-tag size="small" :type="isBanned(row) ? 'danger' : 'success'" effect="light">
-              {{ row.status || '正常' }}
+              {{ row.status === '1' ? '正常' : '已封禁' || '正常' }}
             </el-tag>
           </template>
         </el-table-column>
@@ -52,9 +52,9 @@
                 type="success"
                 link
                 :icon="Unlock"
-                :loading="pendingId === row.id"
+                :loading="pendingId === row.userId"
                 :disabled="isAdmin(row)"
-                @click="handleSetStatus(row, '正常')"
+                @click="handleSetStatus(row, '1')"
             >解封
             </el-button>
             <el-button
@@ -62,9 +62,9 @@
                 type="danger"
                 link
                 :icon="Lock"
-                :loading="pendingId === row.id"
+                :loading="pendingId === row.userId"
                 :disabled="isAdmin(row)"
-                @click="handleSetStatus(row, '封禁')"
+                @click="handleSetStatus(row, '0')"
             >封禁
             </el-button>
           </template>
@@ -105,7 +105,7 @@ const query = reactive({
   keyword: ''
 })
 
-const isBanned = row => row.status === '封禁'
+const isBanned = row => row.status === 0
 const isAdmin = row => String(row.role || '').toUpperCase() === 'ADMIN'
 
 async function load() {
@@ -116,7 +116,7 @@ async function load() {
       size: query.size,
       keyword: query.keyword
     })
-    rows.value = res.data?.records || []
+    rows.value = res.data?.list || []
     total.value = res.data?.total || 0
   } catch (err) {
     rows.value = []
@@ -149,15 +149,15 @@ async function handleSetStatus(row, status) {
     return
   }
 
-  pendingId.value = row.id
+  pendingId.value = row.userId
   try {
-    const res = await AdminUserApi.setStatus({ id: row.id, status })
+    const res = await AdminUserApi.setStatus({ userId: row.userId, status })
     if (res.code !== 200) {
       ElMessage.error({message: res.message || `${action}失败`, showClose: true})
       return
     }
     ElMessage.success({message: res.message || `已${action}该用户`, showClose: true})
-    load()
+    await load()
   } catch (err) {
     // ignore
   } finally {

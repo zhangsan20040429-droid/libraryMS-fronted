@@ -30,10 +30,7 @@ export const BookApi = {
     // 分页 + 搜索：{ page, size, keyword, category: all|name|author|category }
     page: params => service.get('/books/page', {params}),
     category: () => service.get('/books/category'),
-    detail: id => service.get(`/books/${id}`),
-    // 新增 / 修改（管理员）：带 id 表示修改
-    save: data => (USE_MOCK ? mock.bookSave(data) : data.id ? service.put(`/books/${data.id}`, data) : service.post('/books', data)),
-    remove: id => (USE_MOCK ? mock.bookDelete({id}) : service.delete(`/books/${id}`))
+    detail: id => service.get(`/books/${id}`)
 }
 
 // ---------------- 借阅 ----------------
@@ -69,14 +66,21 @@ export const AppealApi = {
 
 // ---------------- 管理员 ----------------
 export const AdminUserApi = {
-    page: params => (USE_MOCK ? mock.userPage(params) : service.get('/admin/users/page', {params})),
+    page: params => service.get('/admin/users/page', {params}),
     // status: 正常 | 封禁
-    setStatus: data => (USE_MOCK ? mock.userSetStatus(data) : service.put(`/admin/users/${data.id}/status`, data))
+    setStatus: data => service.patch('/admin/users/status', data)
 }
 
-export const AdminTicketApi = {
+export const AdminReportApi = {
     // type: APPEAL | REPORT
-    page: params => (USE_MOCK ? mock.ticketPage(params) : service.get('/admin/tickets/page', {params})),
+    page: params => service.get('/admin/reports/page', {params}),
     // result: 已通过 | 已驳回
     handle: data => (USE_MOCK ? mock.ticketHandle(data) : service.put(`/admin/tickets/${data.id}`, data))
+}
+
+export const AdminBookApi = {
+    // 新增 / 修改（管理员）：带 id 表示修改
+    addBook: data => service.put('/admin', data),
+    updateBook:data => service.patch('/admin', data),
+    remove: id => service.delete(`/admin/${id}`)
 }
