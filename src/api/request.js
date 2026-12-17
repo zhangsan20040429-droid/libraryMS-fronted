@@ -61,7 +61,7 @@ export const ReportApi = {
 
 export const AppealApi = {
     // 登录页的封禁申诉（不需要登录）
-    submit: data => (USE_MOCK ? mock.appealSubmit(data) : service.post('/appeals', data))
+    submit: data => service.put('/user/appeals', data)
 }
 
 // ---------------- 管理员 ----------------
@@ -72,10 +72,17 @@ export const AdminUserApi = {
 }
 
 export const AdminReportApi = {
-    // type: APPEAL | REPORT
+    // type: APPEAL | REPORT 获取举报列表
     page: params => service.get('/admin/reports/page', {params}),
     // result: 已通过 | 已驳回
-    handle: data => (USE_MOCK ? mock.ticketHandle(data) : service.put(`/admin/tickets/${data.id}`, data))
+    handle: data => service.patch('/admin/reports', data)
+}
+
+export const AdminAppealApi = {
+    // 获取申诉列表
+    page:(params) => service.get('/admin/appeals/page',{params}),
+    // 处理申诉
+    handle:data => service.patch('/admin/appeals',data)
 }
 
 export const AdminBookApi = {

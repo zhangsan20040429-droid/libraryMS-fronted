@@ -9,10 +9,10 @@
         </el-radio-group>
 
         <el-select v-model="query.status" style="width: 140px" @change="handleTypeChange">
-          <el-option label="全部状态" value="all"/>
-          <el-option label="待处理" value="待处理"/>
-          <el-option label="已通过" value="已通过"/>
-          <el-option label="已驳回" value="已驳回"/>
+          <el-option label="待处理" value="PENDING"/>
+          <el-option label="已通过" value="APPROVED"/>
+          <el-option label="已驳回" value="REJECTED"/>
+          <el-option label="全部状态" value=""/>
         </el-select>
 
         <el-button :icon="Refresh" @click="load">刷新</el-button>
@@ -35,7 +35,7 @@
             </template>
           </el-table-column>
           <el-table-column prop="account" label="申诉账号" width="140"/>
-          <el-table-column prop="content" label="申诉内容" min-width="320" show-overflow-tooltip/>
+          <el-table-column prop="reason" label="申诉内容" min-width="320" show-overflow-tooltip/>
         </template>
 
         <template v-else>
@@ -49,27 +49,32 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column prop="targetName" label="举报对象" min-width="180" show-overflow-tooltip/>
-          <el-table-column prop="content" label="举报信息" min-width="300" show-overflow-tooltip/>
+          <el-table-column prop="account" label="举报人账号" min-width="180" show-overflow-tooltip/>
+          <el-table-column prop="targetName" label="举报内容" min-width="180" show-overflow-tooltip>
+            <template #default="{ row }">
+              {{ row.targetName }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="reason" label="举报理由" min-width="300" show-overflow-tooltip/>
         </template>
 
         <el-table-column prop="createTime" label="提交时间" width="170"/>
         <el-table-column label="状态" width="110" align="center">
           <template #default="{ row }">
-            <el-tag size="small" :type="statusType(row.status)" effect="light">{{ row.status }}</el-tag>
+            <el-tag size="small" :type="statusType(row.status)" effect="light">{{ row.status === 'APPROVED' ? '已审核' : '未审核' }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="remark" label="处理留言" min-width="160" show-overflow-tooltip>
-          <template #default="{ row }">
-            <span v-if="row.remark">{{ row.remark }}</span>
-            <span v-else class="placeholder">—</span>
-          </template>
-        </el-table-column>
+        <!--        <el-table-column prop="remark" label="处理留言" min-width="160" show-overflow-tooltip>-->
+        <!--          <template #default="{ row }">-->
+        <!--            <span v-if="row.remark">{{ row.remark }}</span>-->
+        <!--            <span v-else class="placeholder">—</span>-->
+        <!--          </template>-->
+        <!--        </el-table-column>-->
         <el-table-column label="操作" width="170" fixed="right" align="center">
           <template #default="{ row }">
-            <template v-if="row.status === '待处理'">
-              <el-button type="success" link :icon="Select" @click="openHandle(row, '已通过')">通过</el-button>
-              <el-button type="danger" link :icon="CloseBold" @click="openHandle(row, '已驳回')">驳回</el-button>
+            <template v-if="row.status === 'PENDING'">
+              <el-button type="success" link :icon="Select" @click="openHandle(row, 'APPROVED')">通过</el-button>
+              <el-button type="danger" link :icon="CloseBold" @click="openHandle(row, 'REJECTED')">驳回</el-button>
             </template>
             <span v-else class="placeholder">已处理</span>
           </template>
@@ -102,7 +107,7 @@
           {{ current.targetName }}
         </el-descriptions-item>
         <el-descriptions-item :label="query.type === 'APPEAL' ? '申诉内容' : '举报信息'">
-          <div class="content-text">{{ current.content }}</div>
+          <div class="content-text">{{ current.reason }}</div>
         </el-descriptions-item>
         <el-descriptions-item label="提交时间">{{ current.createTime }}</el-descriptions-item>
       </el-descriptions>
@@ -110,8 +115,8 @@
       <el-form label-position="top" class="handle-form">
         <el-form-item label="处理结果">
           <el-radio-group v-model="handleForm.result">
-            <el-radio-button value="已通过">通过</el-radio-button>
-            <el-radio-button value="已驳回">驳回</el-radio-button>
+            <el-radio-button value="APPROVED">通过</el-radio-button>
+            <el-radio-button value="REJECTED">驳回</el-radio-button>
           </el-radio-group>
         </el-form-item>
         <el-form-item label="留言（可选）">
@@ -138,36 +143,51 @@
 import {computed, onMounted, reactive, ref} from 'vue'
 import {ElMessage} from 'element-plus'
 import {CloseBold, Refresh, Select} from '@element-plus/icons-vue'
-import {AdminReportApi} from '@/api/request.js'
+import {AdminAppealApi, AdminReportApi} from '@/api/request.js'
 
 const loading = ref(false)
 const rows = ref([])
 const total = ref(0)
 
+// 分页参数
 const query = reactive({
   type: 'APPEAL',
-  status: '',
+  status: 'PENDING',
   page: 1,
   size: 20
 })
 
+// 处理申诉/举报所需参数
+const request = reactive({
+  appealId: 0,
+  reportId: 0,
+  userId: 0
+})
+
 const statusType = status => {
-  if (status === '待处理') return 'warning'
-  if (status === '已通过') return 'success'
-  if (status === '已驳回') return 'danger'
+  if (status === 'PENDING') return 'warning'
+  if (status === 'APPROVED') return 'success'
+  if (status === 'REJECTED') return 'danger'
   return 'info'
 }
 
 async function load() {
   loading.value = true
+
   try {
-    const res = await AdminReportApi.page({
-      type: query.type,
-      status: query.status,
-      page: query.page,
-      size: query.size
-    })
-    rows.value = res.data?.records || []
+    const res = query.type === 'APPEAL' ? await AdminAppealApi.page({
+          status: query.status,
+          page: query.page,
+          size: query.size
+        })
+        : await AdminReportApi.page({
+          status: query.status,
+          page: query.page,
+          size: query.size
+        })
+
+    rows.value = res.data?.list || []
+    console.log(rows.value)
     total.value = res.data?.total || 0
   } catch (err) {
     rows.value = []
@@ -186,13 +206,17 @@ function handleTypeChange() {
 const dialogVisible = ref(false)
 const submitting = ref(false)
 const current = ref(null)
-const handleForm = reactive({ result: '已通过', remark: '' })
+const handleForm = reactive({result: '已通过', remark: ''})
 
 const dialogTitle = computed(() =>
     query.type === 'APPEAL' ? '处理申诉' : '处理举报'
 )
 
-function openHandle(row, result) {
+function openHandle(row, result) { // 打开通过/驳回弹窗数据回填
+  const isAppeal = query.type === 'APPEAL'
+  isAppeal ? request.appealId = row.appealId : request.reportId = row.reportId
+
+  request.userId = row.userId
   current.value = row
   handleForm.result = result
   handleForm.remark = ''
@@ -200,13 +224,17 @@ function openHandle(row, result) {
 }
 
 async function submitHandle() {
+
   submitting.value = true
   try {
-    const res = await AdminReportApi.handle({
-      id: current.value.id,
-      type: query.type,
-      result: handleForm.result,
-      remark: handleForm.remark
+    console.log(current.value)
+    const res = query.type === 'APPEAL' ? await AdminAppealApi.handle({
+      appealId: request.appealId,
+      userId: request.userId,
+      status: handleForm.result
+    }) : await AdminReportApi.handle({
+      reportId: current.value.reportId,
+      status: handleForm.result
     })
     if (res.code !== 200) {
       ElMessage.error({message: res.message || '处理失败', showClose: true})
@@ -214,7 +242,7 @@ async function submitHandle() {
     }
     ElMessage.success({message: res.message || '处理完成', showClose: true})
     dialogVisible.value = false
-    load()
+    await load()
   } catch (err) {
     // ignore
   } finally {

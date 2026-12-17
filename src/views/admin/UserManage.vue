@@ -40,7 +40,7 @@
         <el-table-column label="状态" width="110" align="center">
           <template #default="{ row }">
             <el-tag size="small" :type="isBanned(row) ? 'danger' : 'success'" effect="light">
-              {{ row.status === '1' ? '正常' : '已封禁' || '正常' }}
+              {{ row.status === 1 ? '正常' : '已封禁' }}
             </el-tag>
           </template>
         </el-table-column>
@@ -117,6 +117,8 @@ async function load() {
       keyword: query.keyword
     })
     rows.value = res.data?.list || []
+
+    console.log(rows.value)
     total.value = res.data?.total || 0
   } catch (err) {
     rows.value = []
@@ -138,7 +140,7 @@ function handleReset() {
 }
 
 async function handleSetStatus(row, status) {
-  const action = status === '封禁' ? '封禁' : '解封'
+  const action = status === '0' ? '封禁' : '解封'
   try {
     await ElMessageBox.confirm(`确定${action}用户「${row.nickname || row.account}」吗？`, `${action}确认`, {
       type: 'warning',

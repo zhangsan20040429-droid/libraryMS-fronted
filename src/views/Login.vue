@@ -195,7 +195,7 @@ async function submitAppeal() {
     const res = await AppealApi.submit({
       account: appealForm.account,
       contact: appealForm.contact,
-      content: appealForm.content
+      reason: appealForm.content
     })
     if (res.code !== 200) {
       ElMessage.error({message: res.message || '提交失败', showClose: true})
