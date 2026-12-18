@@ -170,7 +170,7 @@ async function loadBook() {
     const response = await BorrowApi.getStatus(bookId.value, userId.value);
     book.value = res.data
     isBorrowed.value = response.data === 'UNRETURNED'
-    console.log(isBorrowed.value)
+
   } catch (err) {
     book.value = null
   } finally {
@@ -234,7 +234,7 @@ async function submitComment() {
       bookId: bookId.value,
       content: commentText.value
     })
-    console.log(res)
+
     if (res.code !== 200) {
       ElMessage.error({message: res.message || '评论失败', showClose: true})
       return
