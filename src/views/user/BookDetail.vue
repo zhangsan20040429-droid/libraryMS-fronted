@@ -34,7 +34,11 @@
             <el-button v-else type="info" :icon="Reading" disabled>
               已借阅
             </el-button>
-            <el-button :icon="Warning" @click="openReport('BOOK', book.id)">举报本书</el-button>
+            <el-button :icon="Star"
+                       @click="handleCollection(!isCollected)"
+                       :loading="collecting"
+                       :type="isCollected ? 'primary' : 'default'"
+            >{{ isCollected ? '已收藏' : '收藏本书' }}</el-button>
           </div>
         </div>
       </div>
@@ -94,7 +98,7 @@
                 删除
               </el-button>
               <el-button v-if="!isMine(item)" type="warning" link :icon="Warning"
-                         @click="openReport('COMMENT', item.id)">举报
+                         @click="openReport(item.commentId)">举报
               </el-button>
             </div>
           </div>
@@ -132,8 +136,8 @@
 import {computed, onMounted, reactive, ref} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 import {ElMessage, ElMessageBox} from 'element-plus'
-import {ArrowLeft, Delete, Reading, UserFilled, Warning} from '@element-plus/icons-vue'
-import {BookApi, BorrowApi, CommentApi, ReportApi} from '@/api/request.js'
+import {ArrowLeft, Delete, Reading, Star, UserFilled, Warning} from '@element-plus/icons-vue'
+import {BookApi, BorrowApi, CollectionApi, CommentApi, ReportApi} from '@/api/request.js'
 import {useUserStore} from '@/stores/user.js'
 import BookCover from '@/components/BookCover.vue'
 
@@ -148,18 +152,19 @@ const comments = ref([])
 const loading = ref(false)
 const borrowing = ref(false)
 const isBorrowed = ref(false)
+const isCollected = ref(false)
 
 const commentText = ref('')
 const submitting = ref(false)
+const collecting = ref(false)
 
 const reportVisible = ref(false)
 const reportSubmitting = ref(false)
-const reportTarget = ref({type: 'BOOK', id: null})
+const targetId = ref(0)
 const reportForm = reactive({content: ''})
 
 const reportTargetName = computed(() => {
-  if (reportTarget.value.type === 'BOOK') return `图书：${book.value?.name || ''}`
-  const target = comments.value.find(c => c.id === reportTarget.value.id)
+  const target = comments.value.find(c => c.id === targetId.value.id)
   return `评论：${target?.nickname || ''} 的评论`
 })
 
@@ -167,9 +172,15 @@ async function loadBook() {
   loading.value = true
   try {
     const res = await BookApi.detail(bookId.value)
-    const response = await BorrowApi.getStatus(bookId.value, userId.value);
+    const borrowStatus = await BorrowApi.getStatus(bookId.value, userId.value);
+    const collectionStatus = await CollectionApi.isCollected({
+      bookId: bookId.value,
+      userId: userId.value
+    })
     book.value = res.data
-    isBorrowed.value = response.data === 'UNRETURNED'
+    isCollected.value = collectionStatus.data
+
+    isBorrowed.value = borrowStatus.data === 'UNRETURNED'
 
   } catch (err) {
     book.value = null
@@ -199,7 +210,7 @@ async function handleBorrow(item) {
           cancelButtonText: '取消'
         }
     )
-  }catch (e){
+  } catch (e) {
     return
   }
 
@@ -241,7 +252,7 @@ async function submitComment() {
     }
     ElMessage.success({message: res.message || '评论成功', showClose: true})
     commentText.value = ''
-    loadComments()
+    await loadComments()
   } catch (err) {
     // ignore
   } finally {
@@ -266,14 +277,14 @@ async function handleDeleteComment(comment) {
       return
     }
     ElMessage.success({message: res.message || '删除成功', showClose: true})
-    loadComments()
+    await loadComments()
   } catch (err) {
     // ignore
   }
 }
 
-function openReport(type, id) {
-  reportTarget.value = {type, id}
+function openReport(id) {
+  targetId.value = id
   reportForm.content = ''
   reportVisible.value = true
 }
@@ -286,9 +297,9 @@ async function submitReport() {
   reportSubmitting.value = true
   try {
     const res = await ReportApi.submit({
-      targetType: reportTarget.value.type,
-      targetId: reportTarget.value.id,
-      content: reportForm.content
+      reporterId: userId.value,
+      targetId: targetId.value,
+      reason: reportForm.content
     })
     if (res.code !== 200) {
       ElMessage.error({message: res.message || '举报失败', showClose: true})
@@ -301,6 +312,25 @@ async function submitReport() {
   } finally {
     reportSubmitting.value = false
   }
+}
+
+async function handleCollection(val){
+  collecting.value = true
+
+  try {
+    const res = await CollectionApi.collect({
+      bookId:bookId.value,
+      userId:userId.value,
+      collected:val
+    })
+    ElMessage.success({message:res.message,showClose:true})
+    await loadBook()
+  }catch (err){
+
+  }finally {
+    collecting.value = false
+  }
+
 }
 
 onMounted(() => {
@@ -385,6 +415,7 @@ onMounted(() => {
   line-height: 26px;
   color: #606266;
   text-indent: 2em;
+  white-space: pre-line;
 }
 
 /* ---------- 评论 ---------- */

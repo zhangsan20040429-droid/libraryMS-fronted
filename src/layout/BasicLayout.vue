@@ -50,6 +50,12 @@
             </el-icon>
             <span>管理我的借阅</span>
           </el-menu-item>
+          <el-menu-item index="/my-collection">
+            <el-icon>
+              <Star/>
+            </el-icon>
+            <span>我的收藏</span>
+          </el-menu-item>
           <el-menu-item index="/profile">
             <el-icon>
               <User/>
@@ -102,7 +108,7 @@ import {
   CaretBottom,
   Collection,
   ChatDotSquare,
-  Notebook
+  Notebook, Star
 } from '@element-plus/icons-vue'
 import {useUserStore} from '@/stores/user.js'
 

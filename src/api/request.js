@@ -36,14 +36,16 @@ export const BookApi = {
 // ---------------- 借阅 ----------------
 export const BorrowApi = {
     // 借书
-    borrow: (bookId,userId) => service.put('/borrows', {bookId,userId}),
+    borrow: (bookId, userId) => service.put('/borrows', {bookId, userId}),
     // 我的借阅：{ page, size, status: unreturned|all }
     mine: (params) => service.post('/borrows/mine', params),
     // 还书
     returnBook: id => service.patch(`/borrows/${id}/return`),
-    getStatus:(bookId,userId) => service.get('/borrows/status',{params:{
-        userId:userId,bookId:bookId
-        }})
+    getStatus: (bookId, userId) => service.get('/borrows/status', {
+        params: {
+            userId: userId, bookId: bookId
+        }
+    })
 }
 
 // ---------------- 评论 ----------------
@@ -56,12 +58,31 @@ export const CommentApi = {
 // ---------------- 举报 / 申诉 ----------------
 export const ReportApi = {
     // targetType: BOOK | COMMENT
-    submit: data => (USE_MOCK ? mock.reportSubmit(data) : service.post('/reports', data))
+    submit: data => service.put('/user/reports', data)
 }
+
 
 export const AppealApi = {
     // 登录页的封禁申诉（不需要登录）
     submit: data => service.put('/user/appeals', data)
+}
+
+
+// ---------------- 收藏 ----------------
+export const CollectionApi = {
+    // 收藏
+    collect: data => service.put('/collections', data),
+// 取消收藏
+    cancel: data => service.delete('/collections', data),
+// 获取当前用户的收藏列表
+    getCollections: params => service.get('collections',{params}),
+// 是否已收藏
+    isCollected: data => service.get('/collections/status', {params: {
+        bookId:data.bookId,userId:data.userId
+        }})
+
+
+    // delete: id => service.delete(`/user/collections/${id}`)
 }
 
 // ---------------- 管理员 ----------------
@@ -80,14 +101,14 @@ export const AdminReportApi = {
 
 export const AdminAppealApi = {
     // 获取申诉列表
-    page:(params) => service.get('/admin/appeals/page',{params}),
+    page: (params) => service.get('/admin/appeals/page', {params}),
     // 处理申诉
-    handle:data => service.patch('/admin/appeals',data)
+    handle: data => service.patch('/admin/appeals', data)
 }
 
 export const AdminBookApi = {
     // 新增 / 修改（管理员）：带 id 表示修改
-    addBook: data => service.put('/admin', data),
-    updateBook:data => service.patch('/admin', data),
-    remove: id => service.delete(`/admin/${id}`)
+    addBook: data => service.put('/admin/books', data),
+    updateBook: data => service.patch('/admin/books', data),
+    remove: id => service.delete(`/admin/books/${id}`)
 }

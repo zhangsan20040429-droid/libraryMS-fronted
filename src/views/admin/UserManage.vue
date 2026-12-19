@@ -117,8 +117,7 @@ async function load() {
       keyword: query.keyword
     })
     rows.value = res.data?.list || []
-
-    console.log(rows.value)
+    console.log(rows)
     total.value = res.data?.total || 0
   } catch (err) {
     rows.value = []

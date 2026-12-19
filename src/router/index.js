@@ -40,6 +40,11 @@ const routes = [
                 name: 'myBorrows',
                 component: () => import('@/views/user/MyBorrows.vue'),
                 meta: {title: '管理我的借阅'}
+            },{
+                path: 'my-collection',
+                name: 'myCollection',
+                component: () => import('@/views/user/MyCollection.vue'),
+                meta: {title: '我的收藏'}
             },
             {
                 path: 'profile',

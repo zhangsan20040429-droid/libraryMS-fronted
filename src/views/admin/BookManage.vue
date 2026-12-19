@@ -66,11 +66,13 @@
 
     <!-- 新增 / 修改弹窗 -->
     <el-dialog
+        class="custom-dragging-style"
         v-model="dialogVisible"
         :title="isEdit ? '修改图书' : '新增图书'"
         width="600px"
         :close-on-click-modal="false"
         @closed="handleDialogClosed"
+        draggable
     >
       <el-form ref="formRef" :model="form" :rules="rules" label-width="90px">
         <el-form-item label="图书名称" prop="bookName">
@@ -104,7 +106,7 @@
         </el-form-item>
 
         <el-form-item label="描述" prop="description">
-          <el-input v-model="form.description" type="textarea" :rows="4" maxlength="500" show-word-limit
+          <el-input v-model="form.description" type="textarea" :rows="4" maxlength="2000" show-word-limit
                     placeholder="请输入图书描述"/>
         </el-form-item>
       </el-form>
@@ -262,7 +264,6 @@ async function handleSubmit() {
           stock: form.stock
         })
 
-    console.log(res)
     if (res.code !== 200) {
       ElMessage.error({message: res.message || '操作失败', showClose: true})
       return
@@ -306,6 +307,11 @@ onMounted(load)
 </script>
 
 <style scoped>
+:global(.custom-dragging-style.is-dragging) {
+  border: 2px dashed var(--el-color-primary);
+  opacity: 0.65;
+}
+
 .admin-page {
   display: flex;
   flex-direction: column;
